@@ -3,9 +3,11 @@
 **Should Zippto keep midnight delivery and waive the fee?**  
 Keep a smaller paid pilot. The 29,343 night deliveries generated ₹13.46 lakh before store costs but lost **₹7.15 lakh** once every enabled store-night was charged. The fee experiment measures the effect of a waiver. It cannot tell us what would happen if night service closed.
 
-[Open the Streamlit dashboard](https://share.stlite.net/#https://github.com/Vagesh123/zippto-night-owl/blob/main/streamlit_app.py) · [Read the CFO memo and report](results/Night-Owl.pdf) · [See the 12 answers and SQL](results/answers.csv) · [Check the build](https://github.com/Vagesh123/zippto-night-owl/actions)
+[Google Data Studio dashboard](https://datastudio.google.com/reporting/502d93da-29ef-4fb5-84f6-00e368e94a76/page/hRtFG) · [Streamlit drill-down](https://share.stlite.net/#https://github.com/Vagesh123/zippto-night-owl/blob/main/streamlit_app.py) · [Read the CFO memo and report](results/Night-Owl.pdf) · [See the 12 answers and SQL](results/answers.csv) · [Check the build](https://github.com/Vagesh123/zippto-night-owl/actions)
 
-The public dashboard runs Streamlit in the browser using Stlite. It loads the Python runtime on the first visit. No account or API key is required. Keep the full URL including the fragment after `#`. If GitHub's document preview is slow, [open the PDF directly](https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf).
+**Google Data Studio (Looker Studio)** opens on launch nights. Select City, Period, Hours and Assignment to compare rows. The headline and decision notes always describe the full launch. Each table row is a separate segment. All cities includes every city, so never add it to individual city rows. The same rule applies to overlapping periods, hours and assignments. See [the CSV generator](tools/looker.py). Run `python tools/looker.py` from the repository root to reproduce the 1,860-row upload. The Google report uses a static CSV snapshot. Replace it manually if data change.
+
+The interactive companion runs Streamlit in the browser using Stlite. It loads the Python runtime on the first visit. No account or API key is required. Keep the full URL including the fragment after `#`. If GitHub's document preview is slow, [open the PDF directly](https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf).
 
 ## Decisions
 

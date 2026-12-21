@@ -26,6 +26,18 @@ with sync_playwright() as p:
             assert response.status==200,(part,response.status)
             if "raw." in part: assert response.body().startswith(b"%PDF-")
             print("Public",response.status,part,response.headers.get("content-type"))
+        # Check Google in a fresh browser context, without a Google session.
+        public = browser.new_page(viewport={"width":1360,"height":1080}, locale="en-US")
+        public.goto("https://datastudio.google.com/reporting/502d93da-29ef-4fb5-84f6-00e368e94a76/page/hRtFG",wait_until="domcontentloaded",timeout=60000)
+        try:
+            for value in ["29,343","85.72%","80.31%","8,973","-24.36"]:
+                public.get_by_text(value,exact=True).first.wait_for(timeout=45000)
+            print("Anonymous Google Data Studio launch KPIs passed.")
+        except Exception:
+            print("Google report response",public.locator("body").inner_text()[:1250])
+            raise
+        finally:
+            public.close()
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         page.get_by_text("29,343",exact=True).first.wait_for(timeout=140000)
         page.wait_for_timeout(800)
