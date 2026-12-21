@@ -1,0 +1,24 @@
+name: Anonymous dashboard check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/browser_check.py','.github/workflows/browser.yml','streamlit_app.py']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python -m pip install -q playwright --break-system-packages
+      - run: python tests/browser_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-proof
+          path: '*.jpg'
+          retention-days: 2

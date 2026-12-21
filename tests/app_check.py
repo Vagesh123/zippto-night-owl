@@ -7,7 +7,7 @@ def good(a):
     assert not a.exception,[e.message for e in a.exception]
     return "\n".join(m.value for m in a.markdown)
 
-app = AppTest.from_file("streamlit_app.py",default_timeout=45).run()
+app = AppTest.from_file(str(Path("streamlit_app.py").resolve()),default_timeout=45).run()
 content=good(app)
 assert "29,343" in content and "85.72%" in content and "80.31%" in content and "475.08" in content
 app.selectbox[0].select("Mumbai").run()
