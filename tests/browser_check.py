@@ -1,6 +1,5 @@
 """Anonymous browser check. Run after the app has been published to main."""
 from playwright.sync_api import sync_playwright
-from base64 import b64encode
 from pathlib import Path
 import shutil,sys
 
@@ -14,7 +13,6 @@ with sync_playwright() as p:
     def snap(label):
         pdf=page.screenshot(type='jpeg',quality=67)
         Path(label+'.jpg').write_bytes(pdf)
-        if label=="desktop": print("DASH_IMG "+b64encode(pdf).decode("ascii"))
     try:
         for part in ["https://github.com/Vagesh123/zippto-night-owl","https://github.com/Vagesh123/zippto-night-owl/blob/main/results/Night-Owl.pdf","https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf"]:
             response=page.request.get(part,timeout=40000)
@@ -49,6 +47,11 @@ with sync_playwright() as p:
         page.get_by_role("button",name="Margin per order in Mumbai at night").click(timeout=20000)
         page.get_by_text("CM per order =",exact=False).first.wait_for(timeout=18000)
         print("Live data chat passed.")
+        page.get_by_text("Evidence",exact=True).first.click()
+        page.get_by_text("From order log to decision",exact=True).first.wait_for(timeout=20000)
+        page.get_by_text("How often did stores break even?",exact=False).first.click()
+        page.get_by_text("covered_bengaluru=75",exact=False).first.wait_for(timeout=20000)
+        print("Answer table verified.")
         page.get_by_text("Explore",exact=True).first.click()
         page.wait_for_timeout(1000)
         page.set_viewport_size({"width":390,"height":844})
