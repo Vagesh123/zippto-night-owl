@@ -19,12 +19,12 @@ e={r["metric"]:r for r in dat["experiment"]}
 qa=dat['questions']
 fc=dat['forecast']
 qs=[table(db,f"SELECT * FROM q{i:02d}") for i in range(1,13)]
-night,day=qs[1]
+night=table(db,'SELECT avg(cm) AS cm_per_order,sum(cm) AS contribution,avg(variable_cm) AS variable_cm FROM fact WHERE night')[0]
 ledger=table(db,"select * from economics where period='Launch' and hours='00-04' and market='All'")[0]
 n=ledger['orders']
 assert n==29343 and abs(night['cm_per_order']+24.3633252)<.00001
 assert round(e["Variable CM / user"]["difference"],2)==-12.73 and fc["total"]==14152
-assert qs[4][0]['covered']==101 and qs[6][0]['repeat_buyers']==7687
+assert qs[0][0]['delivered']==316981 and qs[7][0]['repeat_buyers']==7687
 assert db.sql("select count(*) from fact where net_sales<0").fetchone()[0]==275
 assert db.sql("select count(*) from fact where (hour(wall_clock)<4)<>night").fetchone()[0]==15484
 repo="https://github.com/Vagesh123/zippto-night-owl"
@@ -156,7 +156,7 @@ for title,key,sign in bridge:
     value=sign*(float(ledger[key]) if key else float(ledger['net_sales'])*.22)
     rows.append([title,ru(value),ru(value/n)])
 grid(144,["Night deliveries","Total","Per order"],rows,[235,160,125],22.2,9.3,{3,6,9,11})
-para(X,454,"The cost sheet gives Zippto 22% of net merchandise plus the collected delivery fee. Each delivery incurs one rider tariff and ₹7 for packaging. Each of 896 store-nights costs ₹2,300, divided across its own deliveries before any dashboard filter is applied.",F,9.65,14,GRAY,lines=4)
+para(X,454,"We subtract credits from merchandise before applying the 22% rate, then add the fee. See Q06 for the result before credits. Each delivery incurs one rider tariff and ₹7 for packaging. Each of 896 store-nights costs ₹2,300, divided across its own deliveries before any dashboard filter is applied.",F,9.65,14,GRAY,lines=4)
 section(530,"What would change the decision?")
 grid(547,["Scenario at constant mix","Eight-week CM","Interpretation"],[
     ["Observed footprint",ru(night["contribution"],0),"Loss at 16 stores"],
@@ -278,26 +278,26 @@ for i,(t,b) in enumerate([
     label(X,y,t,10.4,NAVY,1)
     para(X,y+16,b,F,9.5,13.4,GRAY,lines=5)
 note(710,68,"Limit of the source",
- "The v1 ZIP has six CSVs and one cost JSON. Items, promo terms and the official question sheet are absent. Promo analysis uses the discount and code on the order.",PALE)
+ "The v1.1 release includes six CSVs, one cost sheet and the questions. The order ledger shows discounts but gives no split of promotional funding.",PALE)
 finish(6,"Counts for time and city corrections overlap. Duplicate, test, cancellation and credit rows are removed sequentially.")
 
 # 7–8 / clickable answers
 texts=[
- "Night accounted for 29,343 of 173,726 launch deliveries (16.89%). Gross merchandise value was ₹1,39,40,154.26 and AOV was ₹475.08.",
- "Night earned ₹45.87 before the store bill and lost ₹24.36 after it. Other hours earned ₹94.88 per delivery in the same eight weeks. Total night loss was ₹7,14,893.05.",
- "All four lost money per night delivery. Bengaluru lost ₹4.69, Mumbai ₹12.34, Gurugram ₹53.49 and Hyderabad ₹54.67.",
- "A store needs 50.14 orders per night at the present mix, against 32.75 observed. That is 53.1% more volume. With whole orders, 51 would exceed the threshold.",
- "Only 101 of 896 store-nights covered costs (11.27%). No store covered its full eight-week night bill. Bengaluru accounted for 75 of the 101 profitable store-nights.",
- "The four hours starting at midnight had 12,281, 8,796, 5,303 and 2,963 deliveries respectively. All four lost money after allocation. The first two supplied 71.8% of night volume.",
- "Of 8,968 customers who ordered at night, 7,687 ordered twice or more during the eight weeks (85.72%). This conditions on buying, so it cannot measure the waiver’s causal effect.",
- "At night 80.31% met a 15-minute promise, but only 28.35% arrived within ten minutes. During other launch hours 66.58% met their ten-minute promise.",
- "The 1,357 credited deliveries reduced night merchandise value by ₹3,78,998.28. Discounts on 5,317 orders removed a further ₹3,18,078.94. Together they reduced recognized revenue by ₹1,53,356.99.",
- "Free versus paid raised conversion from 21.18% to 21.53% and frequency from 0.650 to 0.747. AOV rose ₹0.99. Variable CM per user fell ₹12.73. Only frequency and CM changes were clear at 5%.",
- "The gap fell from 0.0252 additional orders per user per week in weeks 1–2 to 0.0030 in weeks 7–8. The change was significant. The final two-week gap was inconclusive.",
- "Night buyers made 3.439 daytime orders after launch versus 3.437 for other users. Their daytime ordering changed by −0.015 versus +0.038. There is little evidence of a daytime gain."]
-for pg,offset,ttl in [(7,0,"Demand, costs and coverage"),(8,6,"Customers, service and the waiver")]:
+ "316,981 delivered orders remain after duplicate, test and cancellation exclusions. Credits adjust value and never increase the delivery count.",
+ "1. Bengaluru ₹32,123,771.74   •   2. Mumbai ₹29,164,027.49   •   3. Gurugram ₹17,017,372.66   •   4. Hyderabad ₹16,815,852.52. Net GMV subtracts refunds only.",
+ "29,343 of 173,726 deliveries fell between 00:00 inclusive and 04:00 exclusive IST, a share of 16.8904%.",
+ "Night ₹475.08   •   Day ₹575.30. The average night basket was ₹100.22 smaller. Both figures use gross GMV before discounts and refunds.",
+ "Night 80.31%   •   Day 66.58%. The promises differ. Only 28.35% of night orders arrived within ten minutes, the daytime target.",
+ "Night −₹24.36   •   Day +₹94.88 after credits. Applying the sheet before credits gives −₹21.52 and +₹97.17. Both charge the full ₹2,060,800 night bill across all 896 scheduled shifts.",
+ "Hyderabad lost ₹54.67 per night order across 5,061 deliveries. It also ranked last before credits at −₹52.14 per order.",
+ "7,687 of 8,968 night buyers ordered at least twice (85.72%). This describes buyers only. It cannot establish that opening stores created a habit.",
+ "Night 2.7188%   •   Day 1.8104%. Divide the value of linked refunds by original gross GMV. Counting refunded orders would answer a different question.",
+ "3,702 extra rows removed by event ID. Only 1,133 were exact copies. The other 2,569 matched after normalizing local time and city.",
+ "102,224 of 340,249 raw timestamps ended in Z and used UTC. Count these before deduplication. The remaining 238,025 used IST.",
+ "Free delivery 15,754 / 21,098 = 0.7467   •   Control 13,589 / 20,902 = 0.6501. Relative lift was 14.855% using unrounded rates. Keep non-buyers in the denominator."]
+for pg,offset,ttl in [(7,0,"Volume, value and delivery costs"),(8,6,"Markets, repeat buyers and the waiver")]:
     head(pg,"Answer table   /   "+("01–06" if pg==7 else "07–12"),ttl,
-         "These questions were derived from the brief. The v1 archive does not list the organizer’s 12 questions. Each SQL link opens the exact query for that answer.")
+         "Official v1.1 questions in source order. Open each SQL link for its query. A second calculation in pandas checks every result against the raw files.")
     for ix in range(6):
         j=ix+offset
         item=qa[j]
@@ -313,7 +313,7 @@ for pg,offset,ttl in [(7,0,"Demand, costs and coverage"),(8,6,"Customers, servic
     finish(pg,"Unless specified otherwise, answers use delivered orders in the eight launch weeks. Gross AOV precedes discounts.")
 
 # 9 / checks and judgment
-head(9,"Verification and AI use","How to check the result","The calculation can be reproduced from the seven v1 files. An independent row-by-row calculation and DuckDB both give 29,343 night deliveries and a loss of ₹714,893.05.")
+head(9,"Verification and AI use","How to check the result","The calculation can be reproduced from the seven v1.1 inputs. An independent row-by-row calculation and DuckDB both give 29,343 night deliveries and a loss of ₹714,893.05.")
 section(156,"Reconstruct one refunded delivery")
 worked=table(db,"""select gmv,discount,refund,delivery_fee,revenue,rider_cost,packaging,store_cost,cm
       from fact where order_id='O0168340'""")[0]
@@ -333,12 +333,12 @@ for yy,title,body in [
     label(X,yy,title,10.6,NAVY,1)
     para(X,yy+16,body,F,9.6,13.8,GRAY,lines=4)
 note(664,84,"Source and scope",
-     "The brief’s release link returned 404 during the build. The analysis uses a content-pinned public copy of the raw v1 ZIP with matching size, schemas, sample rows and record counts. No external solution code or answer key is used.",PALE)
+     "The original AI draft inferred questions from v1. The v1.1 list showed the mismatch. The corrected views follow the supplied list, including ranked net GMV, value-based refunds and relative lift. A separate calculation checks each answer.",PALE)
 link(X,773,"Input checks",base+"prepare.py",8.8)
 link(X+130,773,"Ledger SQL",base+"sql/01_fact.sql",8.8)
 link(X+253,773,"Experiment code",base+"inference.py",8.8)
 link(R,773,"Build checks",repo+"/actions",8.8,True)
-finish(9,"Reproduction instructions and source location appear in the repository. All results refer to the v1 snapshot.")
+finish(9,"Reproduction instructions and source location appear in the repository. All results refer to the v1.1 snapshot.")
 c.save()
 
 # Render and check the complete pack before publishing.

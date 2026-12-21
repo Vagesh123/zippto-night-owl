@@ -56,7 +56,7 @@ The 16 enabled stores ran for 56 nights. Joining the schedule to deliveries prev
 
 ## 4. Challenge the growth story
 
-The 85.72% repeat rate is conditional on ever buying at night. It does not imply that 85.72% of eligible customers formed a new habit. Compare daytime behavior before and after launch using [Q12](sql/04_answers.sql). The association between night adoption and the change in day orders was −0.053, with a 95% interval from −0.114 to +0.008.
+The 85.72% repeat rate is conditional on ever buying at night. It does not imply that 85.72% of eligible customers formed a new habit. Compare daytime behavior before and after launch using [the two daytime contrasts](inference.py). The association between night adoption and the change in day orders was −0.053, with a 95% interval from −0.114 to +0.008.
 
 To reduce overlap, classify early adopters using only night activity in launch weeks 1–4. Compare daytime purchases in launch weeks 5–8 with half of the eight-week pre-period count. The difference in changes is −0.003 (95% interval −0.043 to +0.037). This remains an association. The randomized waiver's impact on day orders is also uncertain.
 
@@ -68,4 +68,4 @@ A practical check is to select launch W9–16, night, all cities and both groups
 
 ## 6. Known limits
 
-The brief describes 12 questions but the versioned ZIP has no separate list. The 12 views in this repository cover demand, margin, geography, break-even, operations, repeat, service, credits, the offer, novelty and daytime spillover. They must be checked against any subsequent organizer clarification. Item mix and promo funding cannot be estimated from the available fields.
+The [official questions](questions.md) define GMV after refunds for Q02 and gross GMV for Q04 and Q09. For Q06 and Q07 the main ledger reduces merchandise by credits. The alternative omits credits, so it adds back 22% of the positive refunded amount. Neither convention reverses the decision. There are no idle nights in this release. The SQL calculates Q06 and Q07 from the complete calendar bill even when volume is zero on a shift. A future idle shift would trigger an allocation review before publishing the detailed dashboard. Item mix and promo funding cannot be estimated from these inputs.

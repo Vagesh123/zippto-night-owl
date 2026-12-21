@@ -25,9 +25,11 @@ The public dashboard runs Streamlit in the browser using Stlite. It loads the Py
 
 ## Source coverage
 
-The [brief's release link](https://github.com/neeraj0786/aiopen-r2-datasets/releases/download/v1/zippto_night_owl_v1.zip) returned HTTP 404 at build time. The pipeline reads a pinned public mirror of the **raw contest ZIP** when requested. [The loader](prepare.py) verifies the Git blob ID `e568c0ac5b5ab442f3081a56ee1d85a1e3893ea7` and unpacks only the seven expected basenames. Two copies of the archive had this identical identifier. The size, row counts and sampled records agree with the supplied material. No third-party analysis or code is imported.
+The [official v1.1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797833337810-zippto_night_owl_v1.1.zip) adds the [12 questions](questions.md) to the same seven data inputs as v1. The [answer table](results/answers.csv) follows the organizer’s order. Each row contains an executable query against the prepared tables. [Validation](validation.py) recomputes all twelve answers directly from CSVs with pandas, using customer cities, the last equivalent event copy and an independent calendar bill. SQL uses store cities and allocated costs.
 
-The v1 archive contains orders, customers, stores, riders, experiment assignments, hourly rider costs and a JSON cost sheet. **No item table, promo master or official list of questions was included.** The [12 business questions](sql/04_answers.sql) are derived from the visible brief and are labelled as such in the report. Promo amounts come from the order ledger. The results do not claim a match to an unpublished answer key.
+**Sensitivity.** The cost sheet says 22% of GMV less discounts plus fees. The main ledger treats linked credits as a reduction in merchandise. Before that adjustment, night CM is −₹21.52 versus +₹97.17 by day. After credits it is −₹24.36 versus +₹94.88. Hyderabad ranks last either way. Q06 and Q07 expose both.
+
+**Decision test.** Open Break-even to change demand, shift cost and avoidable share. With no substitution, ending all shifts would need to save 65.3% of the fixed bill to offset lost variable contribution.
 
 ## How the numbers work
 
@@ -56,13 +58,13 @@ To rebuild from the original contest archive, run the following in an isolated e
 
 ```bash
 python -m pip install -r requirements-analysis.txt
-python prepare.py /path/to/zippto_night_owl_v1.zip
+python prepare.py /path/to/zippto_night_owl_v1.1.zip
 python export.py
 python report.py
 python tests/app_check.py
 ```
 
-Use `python prepare.py --mirror` instead of the local ZIP command to reproduce the CI input. Use `--official` to retry the supplied release URL. To run only the SQL after extraction, use `python run.py`. The PDF needs DejaVu Sans and DejaVu Sans Bold. Outside Linux, set `NIGHT_OWL_FONTS` to a directory containing both TTF files. Dashboard tests also require the Streamlit dependency above.
+Use `python prepare.py --official` to fetch v1.1. CI uses `--mirror` for the earlier archive. Both routes verify the SHA-256 of every input against the supplied v1.1 files before extraction. To run only the SQL after extraction, use `python run.py`. The PDF needs DejaVu Sans and DejaVu Sans Bold. Outside Linux, set `NIGHT_OWL_FONTS` to a directory containing both TTF files. Dashboard tests also require the Streamlit dependency above.
 
 ## Evidence map
 

@@ -48,7 +48,7 @@ def totals(rows):
     return dict(orders=n,gmv=g,aov=g/n,margin=cm/n,total=cm,repeat=100*sum(v>=2 for v in buyers.values())/len(buyers),
                 buyers=len(buyers),ontime=100*ot/n,minutes=mins/n,refunds=int(ref),credits=rf,
                 discounts=b,fees=fee,revenue=rev,rider=rider,pack=pack,fixed=fx,ten=100*ten/n,
-                variable=(cm+fx)/n)
+                net=g-rf,refund_rate=100*rf/g,variable=(cm+fx)/n)
 
 def money(x):
     return ("−" if x<0 else "")+"₹"+format(abs(x),",.2f")
@@ -60,7 +60,7 @@ def short(x):
 
 def showval(key,v):
     if key in ("orders","buyers","refunds"): return f"{v:,}"
-    if key in ("repeat","ontime","ten"): return f"{v:.2f}%"
+    if key in ("repeat","ontime","ten","refund_rate"): return f"{v:.2f}%"
     if key=="minutes": return f"{v:.1f} min"
     return money(v)
 
@@ -90,7 +90,7 @@ def tabular(headers,rows):
 
 def select(data,city,band,weeks,arm,store):
     return [r for r in data if (city=="All cities" or r[0]==city) and
-            (band=="All hours" or r[3]==band) and r[2] in weeks and
+            (band=="All hours" or (band=="Day" and r[3]!="00-04") or r[3]==band) and r[2] in weeks and
             (arm=="Both groups" or r[4]==arm) and (store=="All stores" or r[1]==store)]
 
 def pformat(p):
@@ -131,7 +131,7 @@ markets=sorted(set(x[0] for x in rows))
 night=totals([r for r in rows if r[3]=='00-04'])
 html(f'<div class="hero"><div><div class="brand">◐ &nbsp; ZIPPTO &nbsp; / &nbsp; NIGHT OWL</div><div class="title">Delivery after midnight</div><div class="desc">Four cities · 28 stores · 3 Aug – 22 Nov 2026 · IST</div></div><div class="ref">All nights · 8 weeks<div class="value">{money(night["margin"])}</div>contribution per order</div></div>')
 page=st.radio("View",["Explore","Fee experiment","Break-even","Forecast","Ask the data","Evidence"],horizontal=True,label_visibility="collapsed")
-band_names={"00-04":"Night · 00–04","All hours":"All hours","04-06":"04–06","06-12":"06–12","12-18":"12–18","18-22":"18–22","22-24":"22–24"}
+band_names={"00-04":"Night · 00–04","Day":"Day · 04–24","All hours":"All hours","04-06":"04–06","06-12":"06–12","12-18":"12–18","18-22":"18–22","22-24":"22–24"}
 groups={"Both groups":"Both groups","control":"Control","free_delivery":"Free delivery"}
 periods={"Launch · W9–16":list(range(9,17)),"All 16 weeks":list(range(1,17)),"Before · W1–8":list(range(1,9))}
 for i in range(1,17):
@@ -157,6 +157,7 @@ if page=="Explore":
                ("Repeat rate",showval("repeat",m["repeat"]),"Buyers with 2+ orders",INK),
                ("On time",showval("ontime",m["ontime"]),"Against each promise",INK)])
         st.caption(f"Selected contribution {money(m['total'])}  ·  GMV {money(m['gmv'])}  ·  {m['ten']:.1f}% within 10 minutes  ·  {m['refunds']:,} refunds")
+        st.caption(f"Net GMV {money(m['net'])}   ·   Refunded value {m['refund_rate']:.2f}% of GMV   ·   CM before refund adjustment {money(m['margin']+.22*m['credits']/m['orders'])} per order")
         a,b=st.columns(2)
         by_week=split(filtered,2)
         with a:
@@ -226,6 +227,15 @@ elif page=="Break-even":
     gain=each*met["variable"]-fixed
     cards([("Orders / store-night",f"{each:.1f}","Modelled demand",INK),("Break-even",f"{need:.1f}","Orders per store-night",INK),("CM / store-night",money(gain),"Scenario",TEAL if gain>=0 else RED),("Eight-week CM",short(gain*slots),f"{slots:,} store-nights",TEAL if gain>=0 else RED)])
     st.write(f"At {money(met['variable'])} before fixed charges, this scenario needs {max(0,need-each):.1f} more orders per store-night to cover costs." if gain<0 else "The scenario covers the store bill. Test rider capacity and service times before increasing coverage.")
+    st.subheader("What if a shift closes?")
+    st.caption("Closing saves the avoidable share of the shift bill but loses its variable contribution. Assume all orders disappear, with no spillover. This is a sensitivity test.")
+    avoid=st.slider("Share of the shift cost that can be saved (%)",0,100,50,5)
+    saved=slots*fixed*avoid/100
+    lost=each*slots*met["variable"]
+    cards([("Avoided cost",short(saved),"Over eight weeks",TEAL),("Lost contribution",short(lost),"Before fixed charges",RED),
+           ("Change from closing",short(saved-lost),"Positive favors closure",TEAL if saved>lost else RED),
+           ("Savings needed",f"{100*lost/(slots*fixed):.1f}%","Of shift costs to break even",INK)])
+    st.caption("At more than 100%, even saving the entire shift bill would fail to cover lost contribution.")
     tabular(["Store","Observed / night","Required","Scenario CM / night"],[[s,f"{v['orders']/56:.1f}",f"{fixed/v['variable']:.1f}",money(v['variable']*v['orders']/56*(1+growth/100)-fixed)] for s,v in split(sub,1)])
     st.caption("A constant-mix calculation. Changing price, store count or rider capacity could also change demand, travel time and refunds.")
 elif page=="Forecast":
@@ -248,18 +258,19 @@ elif page=="Ask the data":
         term=re.sub(r"\bgurgaon\b","gurugram",term)
         term=re.sub(r"\bbombay\b","mumbai",term)
         term=re.sub(r"\bhyd\b","hyderabad",term)
+        term=re.sub(r"\bday\b","daytime",term.replace("day time","daytime"))
         term=term.replace("day time","daytime").replace("at day","daytime").replace("during the day","daytime")
         term=term.replace("on-time","on time").replace("free_delivery","free delivery")
         if re.fullmatch(r"q\s*0?([1-9]|1[0-2])\??",term):
             number=int(re.search(r"\d+",term).group())
             item=data["questions"][number-1]
             return "Full study · "+item["question"]+"\n\n"+item["answer"]
-        allowed=set("what which show tell give find how many much do did we sell get me have is are was were our my the a an i for of per in from at all group and to only this please on as during by overall with total contribution profit cm margin aov gmv repeat rate unique buyers buyer refunds refund customers customer average order orders value delivered delivery deliveries on time percentage percent free control night daytime hours week w bengaluru mumbai hyderabad gurugram".split())
+        allowed=set("net what which show tell give find how many much do did we sell get me have is are was were our my the a an i for of per in from at all group and to only this please on as during by overall with total contribution profit cm margin aov gmv repeat rate unique buyers buyer refunds refund customers customer average order orders value delivered delivery deliveries on time percentage percent free control night daytime hours week w bengaluru mumbai hyderabad gurugram".split())
         unknown=set(re.findall(r"[a-z]+",term))-allowed
         if unknown or re.search(r"\d",re.sub(r"\b(?:week|w)\s*\d+","",term)) or ("night" in term and "daytime" in term):
             return "I cannot apply that request reliably. Choose a listed city, one study week and one metric, or enter Q1 to Q12 for a full-study answer."
         key=None
-        for word,name in [("margin per order","margin"),("total margin","total"),("total contribution","total"),("profit","total"),("margin","margin"),("cm","margin"),("gmv","gmv"),("aov","aov"),("average order value","aov"),("repeat","repeat"),("on time","ontime"),("on-time","ontime"),("refund","refunds"),("buyer","buyers"),("customer","buyers"),("deliveries","orders"),("order","orders")]:
+        for word,name in [("net gmv","net"),("refund rate","refund_rate"),("margin per order","margin"),("total margin","total"),("total contribution","total"),("profit","total"),("margin","margin"),("cm","margin"),("gmv","gmv"),("aov","aov"),("average order value","aov"),("repeat","repeat"),("on time","ontime"),("on-time","ontime"),("refund","refunds"),("buyer","buyers"),("customer","buyers"),("deliveries","orders"),("order","orders")]:
             if word in term:
                 key=name
                 break
@@ -282,7 +293,7 @@ elif page=="Ask the data":
         info=totals(sample)
         scope=f"{loc} · {use_store} · {hours} · W{ts[0]}–{ts[-1]} · {groups[g]}"
         if not info: return "No matching deliveries. "+scope
-        label={"margin":"CM per order","total":"Total CM","ontime":"On time","repeat":"Repeat rate"}.get(key,key.upper())
+        label={"net":"Net GMV","refund_rate":"Refunded GMV share","margin":"CM per order","total":"Total CM","ontime":"On time","repeat":"Repeat rate"}.get(key,key.upper())
         return f"{label} = {showval(key,info[key])}  |  {info['orders']:,} deliveries\n\n{scope}"
     if 'dialog' not in st.session_state: st.session_state.dialog=[]
     samples=["Margin per order in Mumbai at night","Repeat rate in Bengaluru","Orders in week 16 for control"]
@@ -302,7 +313,8 @@ else:
     st.subheader("From order log to decision")
     st.write("340,249 source rows → 336,547 event IDs → 335,647 non-test events → 316,981 deliveries. The other events are 8,661 cancellations and 10,005 credits linked back to their deliveries.")
     st.write("Legacy timestamps ending in Z move forward 5 hours 30 minutes. After standardization, repeated IDs agree on economic fields and time. Refunds follow the original transaction, including 4,303 that cross the night boundary.")
-    st.caption("These 12 analytical questions come from the brief. The archive has no separate question list. Each result below comes from an executable SQL view.")
+    st.caption("Official v1.1 questions · Full sample, independent of Explore filters. Each SQL result is cross-checked in pandas. CM includes linked credits. The before_refunds column applies the sheet before these credits.")
+    st.markdown("[Answer table with SQL]("+REPO+"/blob/main/results/answers.csv) · [Cleaning checks]("+REPO+"/blob/main/results/audit.csv) · [Original questions]("+REPO+"/blob/main/questions.md)")
     for q in data["questions"]:
         with st.expander(q["id"]+"   "+q["question"]):
             st.write(q["answer"])

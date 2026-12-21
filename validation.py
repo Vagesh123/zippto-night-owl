@@ -36,22 +36,51 @@ def checks(db):
     return output
 
 def verify_answers(db):
-    # Report anchors computed separately from the CSV event stream.
-    tests={
-      'q01':('orders,launch_orders,share_pct,gmv,aov',(29343,173726,16.89039,13940154.26,475.07597)),
-      'q02':("cm_per_order,contribution",(-24.36333,-714893.0512)),
-      'q03':('orders,cm_per_order',(10070,-4.6924)),
-      'q04':('observed,required,growth_pct',(32.7489,50.1438,53.1161)),
-      'q05':('covered,covered_bengaluru,profitable_stores',(101,75,0)),
-      'q06':('orders,cm_per_order',(12281,-24.1692)),
-      'q07':('buyers,repeat_buyers,repeat_pct',(8968,7687,85.7159)),
-      'q08':('on_time_pct,within_ten_pct',(80.3122,28.3509)),
-      'q09':('refunded_orders,credits,discounts',(1357,378998.28,318078.94)),
-      'q10':('assigned,conversion_pct,orders_per_user',(20902,21.175,0.6501)),
-      'q11':('first_two,last_two',(0.0791,0.0831)),
-      'q12':('users,before,after_launch',(33032,3.3991,3.4373))
-    }
-    for name,(cols,want) in tests.items():
-        actual=db.sql(f'select {cols} from {name}').fetchone()
-        assert all(math.isclose(float(x),v,rel_tol=0,abs_tol=.0001) for x,v in zip(actual,want)),(name,actual,want)
-    print("PASS: 12 SQL views reconciled to the report")
+    # Independent route through the raw CSVs. Flat calendar bill,
+    # UTC and local clocks parsed in separate batches, last equivalent copy wins.
+    import pandas as pd
+    root = 'data/raw/'
+    raw = pd.read_csv(root+'orders.csv')
+    utc = raw.source_system.eq('legacy_pos')
+    stamp = pd.to_datetime(raw.created_at.where(~utc))
+    stamp.loc[utc] = pd.to_datetime(raw.loc[utc,'created_at'],utc=True).dt.tz_convert('Asia/Kolkata').dt.tz_localize(None)
+    events = raw.assign(ist=stamp).drop_duplicates('order_id',keep='last')
+    events = events[~events.is_test].set_index('order_id')
+    refunds = events.loc[events.status=='REFUNDED','gmv'].rename(index=lambda k:k[:-2])
+    d = events[events.status=='DELIVERED'].copy()
+    delivered = len(d)
+    d = d[d.ist>='2026-09-28'].copy()
+    d['city'] = d.customer_id.map(pd.read_csv(root+'customers.csv').set_index('customer_id').city)
+    d['credit'] = -refunds.reindex(d.index,fill_value=0)
+    d['net'] = d.gmv-d.credit
+    d['timely'] = d.delivered_minutes<=d.promised_minutes
+    h = d.ist.dt.hour
+    rider = h.map(pd.read_csv(root+'cost_rider_by_hour.csv').set_index('hour').rider_cost_per_order)
+    d['variable'] = .22*(d.net-d.discount)+d.delivery_fee-rider-7
+    night,day = d[h<4],d[h>=4]
+    bills = pd.read_csv(root+'stores.csv').groupby('city').night_enabled.sum()*56*2300
+    city = night.groupby('city').variable.agg(['sum','size'])
+    cm = (city['sum']-bills)/city['size']
+    freq = night.customer_id.value_counts()
+    arms = pd.read_csv(root+'experiment_assignment.csv').set_index('customer_id').experiment_group
+    rates = freq.reindex(arms.index,fill_value=0).groupby(arms).mean()
+    expected = [
+        [(delivered,)],
+        [(i,k,v) for i,(k,v) in enumerate(d.groupby('city').net.sum().sort_values(ascending=False).items(),1)],
+        [(len(night),len(d),100*len(night)/len(d))],
+        [],[],[],[(cm.idxmin(),cm.min(),cm.min()+.22*night.loc[night.city==cm.idxmin(),'credit'].mean())],
+        [(len(freq),(freq>=2).sum(),100*(freq>=2).mean())],[],
+        [(raw.order_id.duplicated().sum(),)],[(utc.sum(),)],
+        [(rates.free_delivery,rates.control,100*(rates.free_delivery/rates.control-1))]]
+    for label,g,bill in [('Night',night,bills.sum()),('Day',day,0)]:
+        margin=(g.variable.sum()-bill)/len(g)
+        expected[3].append((label,g.gmv.mean()))
+        expected[4].append((label,100*g.timely.mean()))
+        expected[5].append((label,margin,margin+.22*g.credit.mean()))
+        expected[8].append((label,100*g.credit.sum()/g.gmv.sum()))
+    for i,want in enumerate(expected,1):
+        got = db.sql(f'select * from q{i:02d}').fetchall()
+        for actual,target in zip(got,want,strict=True):
+            for x,y in zip(actual,target,strict=True):
+                assert x==y if isinstance(y,str) else math.isclose(float(x),float(y),rel_tol=0,abs_tol=1e-6),(i,x,y)
+    print('PASS: every cell in all 12 views matches the independent pandas calculation')
