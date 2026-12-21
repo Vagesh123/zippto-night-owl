@@ -1,0 +1,33 @@
+id,question,answer,query,line
+Q01,How much launch demand came at night?,"orders=29,343, share_pct=16.8904, gmv=13,940,154.26, aov=475.076","SELECT count(*) AS orders,100.0*count(*)/(SELECT count(*) FROM fact WHERE post) AS share_pct,
+       sum(gmv) AS gmv,avg(gmv) AS aov FROM fact WHERE night;",3
+Q02,What did each delivery contribute?,"window_name=Night, variable_cm=45.8681, overhead=70.2314, cm_per_order=-24.3633, contribution=-714,893.0512 | window_name=Day, variable_cm=94.8829, overhead=0, cm_per_order=94.8829, contribution=13,699,481.5542","SELECT CASE WHEN night THEN 'Night' ELSE 'Day' END AS window_name,
+       avg(variable_cm) AS variable_cm,avg(store_cost) AS overhead,
+       avg(cm) AS cm_per_order,sum(cm) AS contribution
+FROM fact WHERE post GROUP BY 1 ORDER BY 1 DESC;",8
+Q03,Which cities came closest to break-even?,"city=Bengaluru, orders=10,070, cm_per_order=-4.6924, contribution=-47,252.858 | city=Mumbai, orders=8,973, cm_per_order=-12.339, contribution=-110,717.8748 | city=Gurugram, orders=5,239, cm_per_order=-53.4877, contribution=-280,221.902 | city=Hyderabad, orders=5,061, cm_per_order=-54.6731, contribution=-276,700.4164","SELECT city,count(*) AS orders,avg(cm) AS cm_per_order,sum(cm) AS contribution
+FROM fact WHERE night GROUP BY 1 ORDER BY cm_per_order DESC;",15
+Q04,What nightly volume covers a store?,"observed=32.7489, required=50.1438, growth_pct=53.1161","SELECT count(*)*1.0/(SELECT count(*) FROM store_nights) AS observed,
+       (SELECT avg(fixed) FROM store_nights)/avg(variable_cm) AS required,
+       100*((SELECT sum(fixed) FROM store_nights)/sum(variable_cm)-1) AS growth_pct
+FROM fact WHERE night;",20
+Q05,How often did stores break even?,"nights=896, covered=101, profitable_stores=0","WITH s AS (SELECT store_id,service_date,sum(cm) AS cm FROM fact WHERE night GROUP BY 1,2)
+SELECT count(*) AS nights,count(*) FILTER(WHERE cm>=0) AS covered,
+       (SELECT count(*) FROM (SELECT store_id FROM s GROUP BY 1 HAVING sum(cm)>=0)) AS profitable_stores FROM s;",27
+Q06,Which hours drove demand?,"hr=0, orders=12,281, cm_per_order=-24.1692, on_time_pct=80.9299 | hr=1, orders=8,796, cm_per_order=-24.4128, on_time_pct=80.116 | hr=2, orders=5,303, cm_per_order=-24.3182, on_time_pct=79.3702 | hr=3, orders=2,963, cm_per_order=-25.1021, on_time_pct=80.0202","SELECT hr,count(*) AS orders,avg(cm) AS cm_per_order,100*avg(on_time::INT) AS on_time_pct
+FROM fact WHERE night GROUP BY 1 ORDER BY hr;",33
+Q07,How often did buyers return at night?,"buyers=8,968, repeat_buyers=7,687, repeat_pct=85.7159","SELECT sum(converted) AS buyers,count(*) FILTER(WHERE freq>=2) AS repeat_buyers,
+       100.0*count(*) FILTER(WHERE freq>=2)/sum(converted) AS repeat_pct FROM outcomes;",38
+Q08,Did deliveries meet the promise?,"promised_minutes=15, on_time_pct=80.3122, within_ten_pct=28.3509, minutes=12.5144 | promised_minutes=10, on_time_pct=66.584, within_ten_pct=66.584, minutes=9.1219","SELECT promised_minutes,100*avg(on_time::INT) AS on_time_pct,
+       100*avg((delivered_minutes<=10)::INT) AS within_ten_pct,avg(delivered_minutes) AS minutes
+FROM fact WHERE post GROUP BY 1 ORDER BY 1 DESC;",43
+Q09,What did refunds and promos cost?,"refunded_orders=1,357, credits=378,998.28, discounted_orders=5,317, discounts=318,078.94, lost_revenue=153,356.9884","SELECT sum(refunded::INT) AS refunded_orders,-sum(refund) AS credits,
+       sum((discount>0)::INT) AS discounted_orders,sum(discount) AS discounts,
+       sum(-refund+discount)*(SELECT gross_margin_on_goods FROM costs) AS lost_revenue
+FROM fact WHERE night;",49
+Q10,How did the fee change buying and margin?,"arm=control, assigned=20,902, conversion_pct=21.175, orders_per_user=0.6501, aov=474.5427, variable_per_user=38.4422, full_per_user=-7.262 | arm=free_delivery, assigned=21,098, conversion_pct=21.5281, orders_per_user=0.7467, aov=475.5359, variable_per_user=25.7081, full_per_user=-26.6898","SELECT arm,count(*) AS assigned,100*avg(converted) AS conversion_pct,avg(freq) AS orders_per_user,
+       sum(spend)/sum(freq) AS aov,avg(variable_profit) AS variable_per_user,avg(profit) AS full_per_user
+FROM outcomes GROUP BY 1 ORDER BY 1;",56
+Q11,Did the frequency lift last?,"arm=control, first_two=0.0791, last_two=0.0831 | arm=free_delivery, first_two=0.1044, last_two=0.0861","SELECT arm,avg(early)/2 AS first_two,avg(late)/2 AS last_two FROM outcomes GROUP BY 1 ORDER BY 1;",62
+Q12,Did night buyers also order more by day?,"converted=0, users=33,032, before=3.3991, after_launch=3.4373, change=0.0382 | converted=1, users=8,968, before=3.4539, after_launch=3.4391, change=-0.0148","SELECT converted,count(*) AS users,avg(baseline) AS before,avg(daytime) AS after_launch,
+       avg(daytime-baseline) AS change FROM outcomes GROUP BY 1 ORDER BY 1;",66
