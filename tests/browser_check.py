@@ -1,7 +1,7 @@
 """Anonymous browser check. Run after the app has been published to main."""
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import shutil,sys
+import shutil,sys,time
 
 url = sys.argv[1] if len(sys.argv)>1 else "https://share.stlite.net/#https://github.com/Vagesh123/zippto-night-owl/blob/main/streamlit_app.py"
 with sync_playwright() as p:
@@ -16,9 +16,16 @@ with sync_playwright() as p:
     try:
         for part in ["https://github.com/Vagesh123/zippto-night-owl","https://github.com/Vagesh123/zippto-night-owl/blob/main/results/Night-Owl.pdf","https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf"]:
             response=page.request.get(part,timeout=40000)
+            if response.status==429:
+                seconds=response.headers.get("retry-after","60")
+                delay=max(30,int(seconds)) if seconds.isdigit() else 60
+                print("Shared runner rate limit, retrying after",delay,"seconds")
+                if delay<=120:
+                    time.sleep(delay)
+                    response=page.request.get(part,timeout=40000)
             assert response.status==200,(part,response.status)
             if "raw." in part: assert response.body().startswith(b"%PDF-")
-            print("Public",response.status,part)
+            print("Public",response.status,part,response.headers.get("content-type"))
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         page.get_by_text("29,343",exact=True).first.wait_for(timeout=140000)
         page.wait_for_timeout(800)

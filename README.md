@@ -5,7 +5,7 @@ Keep a smaller paid pilot. The 29,343 night deliveries generated ₹13.46 lakh b
 
 [Open the Streamlit dashboard](https://share.stlite.net/#https://github.com/Vagesh123/zippto-night-owl/blob/main/streamlit_app.py) · [Read the CFO memo and report](results/Night-Owl.pdf) · [See the 12 answers and SQL](results/answers.csv) · [Check the build](https://github.com/Vagesh123/zippto-night-owl/actions)
 
-The public dashboard runs Streamlit in the browser using Stlite. It loads the Python runtime on the first visit. No account or API key is required. Keep the full URL including the fragment after `#`.
+The public dashboard runs Streamlit in the browser using Stlite. It loads the Python runtime on the first visit. No account or API key is required. Keep the full URL including the fragment after `#`. If GitHub's document preview is slow, [open the PDF directly](https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf).
 
 ## Decisions
 
