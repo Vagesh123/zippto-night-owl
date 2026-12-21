@@ -1,0 +1,24 @@
+check,result,action,query
+Raw rows,340249,Load events,select count(*) from raw
+Raw spelling differences,102359,Use store city after checking reference joins,select count(*) from parsed where city<>clean_city
+Raw UTC rows,102224,Convert to Asia/Kolkata,"select count(*) from parsed where ends_with(created_at,'Z')"
+Exact duplicate excess,1133,Resolve normalized event IDs,select count(*)-count(distinct raw) from raw
+Duplicate excess,3702,One row per key after normalization,select count(*)-count(distinct order_id) from raw
+After deduplication,336547,Test flag evaluated on event IDs,select count(*) from events
+QA events,900,Exclude,select count(*) from events where is_test
+Production events,335647,Preserve for reconciliation,select count(*) from events where not is_test
+Cancellations,8661,Exclude from delivery and fee metrics,select count(*) from events where not is_test and status='CANCELLED'
+Credits,10005,Attach by original order ID,select count(*) from credits
+Credits changing window,4303,Use origin time,select count(*) from fact where refunded and (hour(posted)<4)<>night
+Post-period credits,36,Keep observed linked credits,select count(*) from fact where posted::date>(select last_day from calendar_bounds)
+Negative net merchandise,275,Retain observed amounts,select count(*) from fact where net_sales<0
+Negative night net merchandise,30,Show a capped sensitivity,select count(*) from fact where net_sales<0 and night
+Gain under cap INR,231.3432,Sensitivity only,select sum(-net_sales)*0.22 from fact where net_sales<0 and night
+Wrong night flags if naive,15484,Use normalized timestamps,select count(*) from fact where (hour(wall_clock)<4)<>night
+Wrong study weeks if naive,1229,Use IST weeks,"select count(*) from fact where date_trunc('week',wall_clock)<>date_trunc('week',ist)"
+City conflicts,0,Validate against independent masters,select count(*) from fact f left join riders r using(rider_id) left join customers c using(customer_id) where f.city is distinct from r.city or f.city is distinct from c.city
+Fee conflicts,0,Validate take-up,select count(*) from fact where delivery_fee<>case when not night then 15 when arm='control' then 25 else 0 end
+Pre-launch nights,0,No launch leakage,select count(*) from fact where night and not post
+Enabled store-nights,896,Calendar cross-join,select count(*) from store_nights
+Empty store-nights,0,Fail on unallocated costs,select count(*) from store_nights where volume=0
+Final deliveries,316981,One row per fulfilled order,select count(*) from fact
