@@ -46,7 +46,7 @@ def totals(rows):
         buyers.update(r[-1])
     n,g,b,rf,fee,rev,rider,pack,fx,cm,ot,ref,mins,ten=[sum(x[i] for x in rows) for i in range(5,19)]
     return dict(orders=n,gmv=g,aov=g/n,margin=cm/n,total=cm,repeat=100*sum(v>=2 for v in buyers.values())/len(buyers),
-                buyers=len(buyers),ontime=100*ot/n,minutes=mins/n,refunds=ref,credits=rf,
+                buyers=len(buyers),ontime=100*ot/n,minutes=mins/n,refunds=int(ref),credits=rf,
                 discounts=b,fees=fee,revenue=rev,rider=rider,pack=pack,fixed=fx,ten=100*ten/n,
                 variable=(cm+fx)/n)
 
@@ -178,7 +178,11 @@ if page=="Explore":
         w=writer(buf)
         w.writerow(hdr)
         for k,v in detail: w.writerow([k]+[round(v[j],6) for j in fields])
-        st.download_button("Export this breakdown",buf.getvalue(),"night_owl.csv","text/csv")
+        if sys.platform=="emscripten":
+            with st.expander("Copy this breakdown as CSV"):
+                st.code(buf.getvalue(),language=None)
+        else:
+            st.download_button("Export this breakdown",buf.getvalue(),"night_owl.csv","text/csv")
         with st.expander("See every step from basket to contribution"):
             values=[("Gross merchandise",m["gmv"]),("Discounts",-m["discounts"]),("Refund credits",-m["credits"]),
                     ("22% of net goods",m["revenue"]-m["fees"]),("Delivery fees",m["fees"]),("Net revenue",m["revenue"]),

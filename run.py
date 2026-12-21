@@ -3,7 +3,7 @@ from pathlib import Path
 import duckdb
 
 def build():
-    con = duckdb.connect()
+    con = duckdb.connect(config={"threads":1})
     for path in sorted(Path('sql').glob('*.sql')):
         print(path, flush=True)
         for query in con.extract_statements(path.read_text(encoding="utf-8")):
