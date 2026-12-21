@@ -26,4 +26,8 @@ for page in ["Fee experiment","Break-even","Forecast","Evidence","Ask the data"]
 app.chat_input[0].set_value("Margin per order in Mumbai at night").run()
 good(app)
 assert len(app.chat_message)==2
+app.chat_input[0].set_value("Orders in Delhi").run()
+assert "cannot apply" in good(app)
+app.chat_input[0].set_value("Q5").run()
+assert "covered_bengaluru=75" in good(app)
 print("PASS: all pages, indicators, city/store/arm/time drill, no-data view and chat.")

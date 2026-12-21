@@ -241,11 +241,25 @@ elif page=="Forecast":
         st.caption("Four rolling one-week predictions for launch weeks 5–8. Eight data points cannot identify holidays or long-run seasonality.")
 elif page=="Ask the data":
     st.subheader("Ask a question about deliveries")
-    st.caption("A local, rule-based chat. Ask for one metric with a city, study week or group. Filters carry over unless you name a different value. No personal details or external AI service.")
+    st.caption("A local, rule-based chat. Ask for one metric with a city, study week or group. The filters above apply unless you name a different value. Type Q1 to Q12 for the full-study answers. No personal details or external AI service.")
     def respond(q):
         term=q.lower().strip()
+        term=re.sub(r"\b(bangalore|blr)\b","bengaluru",term)
+        term=re.sub(r"\bgurgaon\b","gurugram",term)
+        term=re.sub(r"\bbombay\b","mumbai",term)
+        term=re.sub(r"\bhyd\b","hyderabad",term)
+        term=term.replace("day time","daytime").replace("at day","daytime").replace("during the day","daytime")
+        term=term.replace("on-time","on time").replace("free_delivery","free delivery")
+        if re.fullmatch(r"q\s*0?([1-9]|1[0-2])\??",term):
+            number=int(re.search(r"\d+",term).group())
+            item=data["questions"][number-1]
+            return "Full study · "+item["question"]+"\n\n"+item["answer"]
+        allowed=set("what which show tell give find how many much do did we sell get me have is are was were our my the a an i for of per in from at all group and to only this please on as during by overall with total contribution profit cm margin aov gmv repeat rate unique buyers buyer refunds refund customers customer average order orders value delivered delivery deliveries on time percentage percent free control night daytime hours week w bengaluru mumbai hyderabad gurugram".split())
+        unknown=set(re.findall(r"[a-z]+",term))-allowed
+        if unknown or re.search(r"\d",re.sub(r"\b(?:week|w)\s*\d+","",term)) or ("night" in term and "daytime" in term):
+            return "I cannot apply that request reliably. Choose a listed city, one study week and one metric, or enter Q1 to Q12 for a full-study answer."
         key=None
-        for word,name in [("margin per order","margin"),("total margin","total"),("total contribution","total"),("profit","total"),("margin","margin"),("cm","margin"),("gmv","gmv"),("aov","aov"),("average order value","aov"),("repeat","repeat"),("on time","ontime"),("on-time","ontime"),("refund","refunds"),("buyer","buyers"),("customer","buyers"),("order","orders")]:
+        for word,name in [("margin per order","margin"),("total margin","total"),("total contribution","total"),("profit","total"),("margin","margin"),("cm","margin"),("gmv","gmv"),("aov","aov"),("average order value","aov"),("repeat","repeat"),("on time","ontime"),("on-time","ontime"),("refund","refunds"),("buyer","buyers"),("customer","buyers"),("deliveries","orders"),("order","orders")]:
             if word in term:
                 key=name
                 break

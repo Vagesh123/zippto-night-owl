@@ -9,6 +9,7 @@ from datetime import timedelta
 from pathlib import Path
 from run import build
 from inference import experiment, forecast
+from validation import checks, verify_answers
 
 OUT = Path("results")
 OUT.mkdir(exist_ok=True)
@@ -57,6 +58,8 @@ def aggregate(c):
 
 def publish(c):
     first,last,launch=c.sql("select * from calendar_bounds").fetchone()
+    save('audit',checks(c))
+    verify_answers(c)
     a=answers(c)
     results,srm=experiment(c)
     f=forecast(c)

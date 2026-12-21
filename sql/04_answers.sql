@@ -2,7 +2,8 @@
 -- Each view is directly queryable and exported in the answer table.
 -- Q01 | How much launch demand came at night?
 CREATE OR REPLACE VIEW q01 AS
-SELECT count(*) AS orders,100.0*count(*)/(SELECT count(*) FROM fact WHERE post) AS share_pct,
+SELECT count(*) AS orders,(SELECT count(*) FROM fact WHERE post) AS launch_orders,
+       100.0*count(*)/(SELECT count(*) FROM fact WHERE post) AS share_pct,
        sum(gmv) AS gmv,avg(gmv) AS aov FROM fact WHERE night;
 
 -- Q02 | What did each delivery contribute?
@@ -26,8 +27,9 @@ FROM fact WHERE night;
 
 -- Q05 | How often did stores break even?
 CREATE OR REPLACE VIEW q05 AS
-WITH s AS (SELECT store_id,service_date,sum(cm) AS cm FROM fact WHERE night GROUP BY 1,2)
+WITH s AS (SELECT store_id,service_date,city,sum(cm) AS cm FROM fact WHERE night GROUP BY 1,2,3)
 SELECT count(*) AS nights,count(*) FILTER(WHERE cm>=0) AS covered,
+       count(*) FILTER(WHERE cm>=0 AND city='Bengaluru') AS covered_bengaluru,
        (SELECT count(*) FROM (SELECT store_id FROM s GROUP BY 1 HAVING sum(cm)>=0)) AS profitable_stores FROM s;
 
 -- Q06 | Which hours drove demand?

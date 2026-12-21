@@ -14,11 +14,13 @@ with sync_playwright() as p:
     def snap(label):
         pdf=page.screenshot(type='jpeg',quality=67)
         Path(label+'.jpg').write_bytes(pdf)
-        if label=="desktop" and shutil.which("convert"):
-            import subprocess
-            pic=subprocess.run(["convert",label+".jpg","-resize","920x","-quality","68","jpg:-"],capture_output=True)
-            if pic.returncode==0: print("DASH_IMG "+b64encode(pic.stdout).decode())
+        if label=="desktop": print("DASH_IMG "+b64encode(pdf).decode("ascii"))
     try:
+        for part in ["https://github.com/Vagesh123/zippto-night-owl","https://github.com/Vagesh123/zippto-night-owl/blob/main/results/Night-Owl.pdf","https://raw.githubusercontent.com/Vagesh123/zippto-night-owl/main/results/Night-Owl.pdf"]:
+            response=page.request.get(part,timeout=40000)
+            assert response.status==200,(part,response.status)
+            if "raw." in part: assert response.body().startswith(b"%PDF-")
+            print("Public",response.status,part)
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         page.get_by_text("29,343",exact=True).first.wait_for(timeout=140000)
         page.wait_for_timeout(800)
