@@ -75,7 +75,7 @@ SELECT q.*,count(d.order_id) AS volume,
        CASE WHEN count(d.order_id)=0 THEN q.fixed ELSE 0 END AS unallocated
 FROM schedule q LEFT JOIN deliveries d
  ON d.store_id=q.store_id AND d.service_date=q.service_date AND d.night
-GROUP BY ALL;
+GROUP BY q.store_id,q.city,q.service_date,q.fixed;
 
 CREATE OR REPLACE TABLE fact AS
 WITH x AS (

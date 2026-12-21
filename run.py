@@ -7,7 +7,11 @@ def build():
     for path in sorted(Path('sql').glob('*.sql')):
         print(path, flush=True)
         for query in con.extract_statements(path.read_text(encoding="utf-8")):
-            result = con.execute(query)
+            try:
+                result = con.execute(query)
+            except Exception:
+                print(query.query)
+                raise
             if str(query.type).endswith("SELECT"):
                 print([d[0] for d in result.description], result.fetchmany(60), flush=True)
     assert con.sql("select count(*) from fact").fetchone()[0] == 316981
